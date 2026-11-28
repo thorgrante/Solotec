@@ -1,0 +1,65 @@
+# Checks the phone pop-ups on a real Android system (emulator): the released Solotik.apk is installed, its alert
+# watcher is switched on the way the app does it (saved settings + the restart-after-boot path), a small stand-in
+# server hands it one "Ticket connected" alert, and the test looks for that pop-up in the phone's notifications.
+name: alerts-e2e
+on:
+  workflow_dispatch:
+    inputs:
+      api:
+        description: Android API level
+        default: '34'
+jobs:
+  popups:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: The released app
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh release download --repo ${{ github.repository }} -p Solotik.apk
+      - name: Stand-in alerts server
+        run: |
+          cat > feed.py <<'EOF'
+          import http.server, json, sys
+          class H(http.server.BaseHTTPRequestHandler):
+              def do_GET(self):
+                  key = self.headers.get('X-Alert-Key', '')
+                  if key != 'a' * 48:
+                      self.send_response(401); self.end_headers(); return
+                  after = None
+                  if '?after=' in self.path: after = int(self.path.split('?after=')[1])
+                  if after is None: body = {'last': 5, 'events': []}
+                  elif after < 6: body = {'last': 6, 'events': [{'id': 6, 'at': 0, 'kind': 'ticket', 'title': 'Ticket E2E1 connected', 'body': '1 hour - King Wifi'}]}
+                  else: body = {'last': 6, 'events': []}
+                  print('feed', self.path, '->', len(body['events']), 'events', flush=True)
+                  b = json.dumps(body).encode()
+                  self.send_response(200); self.send_header('Content-Type', 'application/json'); self.end_headers(); self.wfile.write(b)
+          http.server.HTTPServer(('0.0.0.0', 8080), H).serve_forever()
+          EOF
+          nohup python3 feed.py > feed.log 2>&1 &
+      - name: Pop-ups on Android ${{ inputs.api }}
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ inputs.api }}
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: |
+            adb install -r Solotik.apk
+            adb root || true; sleep 3
+            adb shell pm grant com.solotik android.permission.POST_NOTIFICATIONS || true
+            adb shell am start -n com.solotik/.MainActivity; sleep 15; adb shell input keyevent KEYCODE_HOME; sleep 2
+            printf '%s\n' '<?xml version="1.0" encoding="utf-8" standalone="yes" ?>' '<map>' '<boolean name="on" value="true" />' '<string name="server">http://10.0.2.2:8080</string>' "<string name=\"key\">$(printf 'a%.0s' $(seq 48))</string>" '</map>' > hv-alerts.xml
+            adb push hv-alerts.xml /data/local/tmp/hv-alerts.xml
+            adb shell "mkdir -p /data/data/com.solotik/shared_prefs && cp /data/local/tmp/hv-alerts.xml /data/data/com.solotik/shared_prefs/hv-alerts.xml && chown \$(stat -c %u /data/data/com.solotik):\$(stat -c %g /data/data/com.solotik) /data/data/com.solotik/shared_prefs /data/data/com.solotik/shared_prefs/hv-alerts.xml && chmod 660 /data/data/com.solotik/shared_prefs/hv-alerts.xml"
+            adb shell am force-stop com.solotik; sleep 2
+            adb shell am broadcast -a android.intent.action.BOOT_COMPLETED -n com.solotik/.AlertBoot; sleep 5
+            ok=0; for i in $(seq 1 20); do sleep 5; if adb shell dumpsys notification --noredact | grep -q 'Ticket E2E1 connected'; then ok=1; break; fi; done
+            echo '--- feed requests'; cat feed.log
+            echo '--- our notifications'; adb shell dumpsys notification --noredact | grep -E 'pkg=com.solotik|android.title=|android.text=|channel=|sound=' | grep -B2 -A6 com.solotik | head -60
+            echo '--- channels'; adb shell dumpsys notification | grep -A3 'hv-tickets' | head -20
+            echo '--- app log'; adb logcat -d | grep -iE 'solotik|AlertService|FATAL|ForegroundService' | tail -40
+            if [ "$ok" = 1 ]; then echo 'PASS the pop-up appeared with the app closed'; else echo 'FAIL no pop-up'; exit 1; fi
