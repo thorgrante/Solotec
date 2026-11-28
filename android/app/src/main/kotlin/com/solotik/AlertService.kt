@@ -56,6 +56,14 @@ class AlertService : Service() {
             if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i) else c.startService(i)
         }
 
+        // The app came to the screen: if pop-ups are on but the watcher was stopped (by the phone, or after a restart
+        // that did not let it start), start it again now (an app on screen may start it)
+        fun ensure(c: Context) {
+            val p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            if (running || !p.getBoolean("on", false) || (p.getString("key", "") ?: "").isEmpty()) return
+            try { val i = Intent(c, AlertService::class.java); if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i) else c.startService(i) } catch (_: Exception) {}
+        }
+
         fun stop(c: Context) {
             c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("on", false).apply()
             c.stopService(Intent(c, AlertService::class.java))

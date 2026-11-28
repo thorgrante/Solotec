@@ -172,7 +172,7 @@ class MainActivity : FlutterActivity() {
         } catch (_: Exception) {}
     }
 
-    override fun onResume() { super.onResume(); AlertService.foreground = true; askNotifications() }
+    override fun onResume() { super.onResume(); AlertService.foreground = true; askNotifications(); AlertService.ensure(applicationContext) }
 
     // Android 13 and later: the app must ask before it may show any notification (once; after that, the phone's settings)
     private fun askNotifications() {

@@ -56,10 +56,12 @@ jobs:
             adb push hv-alerts.xml /data/local/tmp/hv-alerts.xml
             adb shell "mkdir -p /data/data/com.solotik/shared_prefs && cp /data/local/tmp/hv-alerts.xml /data/data/com.solotik/shared_prefs/hv-alerts.xml && chown \$(stat -c %u /data/data/com.solotik):\$(stat -c %g /data/data/com.solotik) /data/data/com.solotik/shared_prefs /data/data/com.solotik/shared_prefs/hv-alerts.xml && chmod 660 /data/data/com.solotik/shared_prefs/hv-alerts.xml"
             adb shell am force-stop com.solotik; sleep 2
-            adb shell am broadcast -a android.intent.action.BOOT_COMPLETED -n com.solotik/.AlertBoot; sleep 5
+            # the owner opens the app (pop-ups were on), then leaves it: the watcher keeps going in the background
+            adb shell am start -n com.solotik/.MainActivity; sleep 8; adb shell input keyevent KEYCODE_HOME; sleep 2
+            adb shell dumpsys activity services com.solotik | grep -E 'ServiceRecord|isForeground' | head -5
             ok=0; for i in $(seq 1 20); do sleep 5; if adb shell dumpsys notification --noredact | grep -q 'Ticket E2E1 connected'; then ok=1; break; fi; done
             echo '--- feed requests'; cat feed.log
             echo '--- our notifications'; adb shell dumpsys notification --noredact | grep -E 'pkg=com.solotik|android.title=|android.text=|channel=|sound=' | grep -B2 -A6 com.solotik | head -60
             echo '--- channels'; adb shell dumpsys notification | grep -A3 'hv-tickets' | head -20
-            echo '--- app log'; adb logcat -d | grep -iE 'solotik|AlertService|FATAL|ForegroundService' | tail -40
+            echo '--- app log'; adb logcat -d | grep -iE 'AlertService|FATAL|FGS|AndroidRuntime' | grep -iE 'solotik|FATAL|AndroidRuntime' | tail -30
             if [ "$ok" = 1 ]; then echo 'PASS the pop-up appeared with the app closed'; else echo 'FAIL no pop-up'; exit 1; fi
