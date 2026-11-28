@@ -49,9 +49,9 @@ jobs:
           disable-animations: true
           script: |
             adb install -r Solotik.apk
-            adb root || true; sleep 3
+            adb root || true; sleep 5; adb wait-for-device; sleep 3
             adb shell pm grant com.solotik android.permission.POST_NOTIFICATIONS || true
-            adb shell am start -n com.solotik/.MainActivity; sleep 15; adb shell input keyevent KEYCODE_HOME; sleep 2
+            adb shell mkdir -p /data/data/com.solotik/shared_prefs
             printf '%s\n' '<?xml version="1.0" encoding="utf-8" standalone="yes" ?>' '<map>' '<boolean name="on" value="true" />' '<string name="server">http://10.0.2.2:8080</string>' "<string name=\"key\">$(printf 'a%.0s' $(seq 48))</string>" '</map>' > hv-alerts.xml
             adb push hv-alerts.xml /data/local/tmp/hv-alerts.xml
             adb shell "mkdir -p /data/data/com.solotik/shared_prefs && cp /data/local/tmp/hv-alerts.xml /data/data/com.solotik/shared_prefs/hv-alerts.xml && chown \$(stat -c %u /data/data/com.solotik):\$(stat -c %g /data/data/com.solotik) /data/data/com.solotik/shared_prefs /data/data/com.solotik/shared_prefs/hv-alerts.xml && chmod 660 /data/data/com.solotik/shared_prefs/hv-alerts.xml"
