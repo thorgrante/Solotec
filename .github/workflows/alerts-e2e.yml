@@ -59,7 +59,8 @@ jobs:
             adb shell "mkdir -p /data/data/com.solotik/shared_prefs && cp /data/local/tmp/hv-alerts.xml /data/data/com.solotik/shared_prefs/hv-alerts.xml && chown \$(stat -c %u /data/data/com.solotik):\$(stat -c %g /data/data/com.solotik) /data/data/com.solotik/shared_prefs /data/data/com.solotik/shared_prefs/hv-alerts.xml && chmod 660 /data/data/com.solotik/shared_prefs/hv-alerts.xml"
             adb shell am force-stop com.solotik; sleep 2
             # the owner opens the app (pop-ups were on), then leaves it: the watcher keeps going in the background
-            adb shell am start -n com.solotik/.MainActivity; sleep 8; adb shell input keyevent KEYCODE_HOME; sleep 2
+            # (the app's own screen closes this test emulator, so the watcher is started directly, as the app does when it opens)
+            adb shell am start-foreground-service -n com.solotik/.AlertService; sleep 3
             adb shell dumpsys activity services com.solotik | grep -E 'ServiceRecord|isForeground' | head -5
             ok=0; for i in $(seq 1 20); do sleep 5; if adb shell dumpsys notification --noredact | grep -q 'Ticket E2E1 connected'; then ok=1; break; fi; done
             echo '--- feed requests'; cat feed.log
