@@ -62,7 +62,7 @@ jobs:
             # (the app's own screen closes this test emulator, so the watcher is started directly, as the app does when it opens)
             adb shell am start-foreground-service -n com.solotik/.AlertService; sleep 3
             adb shell dumpsys activity services com.solotik | grep -E 'ServiceRecord|isForeground' | head -5
-            ok=0; for i in $(seq 1 20); do sleep 5; if adb shell dumpsys notification --noredact | grep -q 'Ticket E2E1 connected'; then ok=1; break; fi; done
+            ok=0; for i in $(seq 1 20); do sleep 5; adb shell dumpsys notification --noredact > n.txt 2>/dev/null; if grep -q 'Ticket E2E1 connected' n.txt; then ok=1; break; fi; done
             echo '--- feed requests'; cat feed.log
             echo '--- our notifications'; adb shell dumpsys notification --noredact | grep -E 'pkg=com.solotik|android.title=|android.text=|channel=|sound=' | grep -B2 -A6 com.solotik | head -60
             echo '--- channels'; adb shell dumpsys notification | grep -A3 'hv-tickets' | head -20
