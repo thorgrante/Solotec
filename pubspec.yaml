@@ -1,7 +1,7 @@
 name: solotik
 description: Solotik hotspot voucher app for Android and Windows. Finds and connects routers on the local network.
 publish_to: none
-version: 1.0.15+16
+version: 1.0.16+17
 
 environment:
   sdk: ">=3.5.0 <4.0.0"
