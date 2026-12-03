@@ -147,7 +147,7 @@ setInterval(send,300);addEventListener('scroll',send,{passive:true});send()})();
       _failed = false;
       _progress = 0;
     });
-    await _c?.loadUrl(urlRequest: URLRequest(url: WebUri('$_server/')));
+    await _c?.loadUrl(urlRequest: URLRequest(url: WebUri('$_server$startPage')));
   }
 
   @override
@@ -218,7 +218,7 @@ setInterval(send,300);addEventListener('scroll',send,{passive:true});send()})();
           top: false,
           child: Stack(children: [
             InAppWebView(
-              initialUrlRequest: URLRequest(url: WebUri('$_server/')),
+              initialUrlRequest: URLRequest(url: WebUri('$_server$startPage')),
               initialUserScripts: UnmodifiableListView<UserScript>([
                 UserScript(source: widget.bridge.script(), injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START),
                 UserScript(source: _barsScript, injectionTime: UserScriptInjectionTime.AT_DOCUMENT_END),

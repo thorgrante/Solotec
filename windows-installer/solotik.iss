@@ -1,9 +1,17 @@
 ; Windows installer for Solotik. Built by the GitHub workflow: ISCC /DSrc=<Release folder> /DIcon=<app_icon.ico>
-#define AppName "Solotik"
+#ifndef AppName
+  #define AppName "Solotik"
+#endif
+#ifndef OutName
+  #define OutName "Solotik-Setup"
+#endif
+#ifndef AppGuid
+  #define AppGuid "6E2B1F0A-5C1D-4C8E-9A57-0D7A1B3C9E21"
+#endif
 #define AppVersion "1.0.0"
 
 [Setup]
-AppId={{6E2B1F0A-5C1D-4C8E-9A57-0D7A1B3C9E21}
+AppId={{{#AppGuid}}
 AppName={#AppName}
 AppVersion={#AppVersion}
 AppPublisher=Solotik
@@ -13,7 +21,7 @@ DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
-OutputBaseFilename=Solotik-Setup
+OutputBaseFilename={#OutName}
 SetupIconFile={#Icon}
 UninstallDisplayIcon={app}\solotik.exe
 Compression=lzma2

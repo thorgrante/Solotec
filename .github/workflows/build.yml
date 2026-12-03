@@ -130,3 +130,45 @@ jobs:
             out/Solotik-Windows.zip
             out/UnifiedTik.apk
             out/UnifiedTik-Setup.exe
+
+  # Desktop app for support staff only: the same app, opening straight on the Support workspace (support.html).
+  # Built after the release and added to it, so a problem here never holds back the main apps.
+  windows-support:
+    needs: [release]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Platform files
+        shell: bash
+        run: |
+          flutter create --org com --project-name solotik --platforms windows .
+          rm -rf test
+          sed -i 's/L"solotik"/L"SoloTik Support"/' windows/runner/main.cpp
+          sed -i 's/"FileDescription", "solotik"/"FileDescription", "SoloTik Support"/; s/"ProductName", "solotik"/"ProductName", "SoloTik Support"/' windows/runner/Runner.rc
+          sed -i '/^project(/a add_compile_definitions(_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS)' windows/CMakeLists.txt
+      - run: flutter pub get
+      - run: dart run flutter_launcher_icons
+      - name: Build
+        shell: bash
+        run: |
+          set -o pipefail
+          flutter build windows --release --dart-define=APP_NAME="SoloTik Support" --dart-define=START_PAGE=/support.html 2>&1 | tee build.txt
+      - name: Zip
+        shell: pwsh
+        run: Compress-Archive -Path build\windows\x64\runner\Release\* -DestinationPath SoloTik-Support-Windows.zip
+      - name: Installer
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+          & $iscc "/DAppName=SoloTik Support" /DOutName=SoloTik-Support-Setup /DAppGuid=3F9C2D71-8B4A-4E6F-A1D2-5C7E9B0A4F18 /DSrc="$pwd\build\windows\x64\runner\Release" /DIcon="$pwd\windows\runner\resources\app_icon.ico" windows-installer\solotik.iss
+          Copy-Item windows-installer\Output\SoloTik-Support-Setup.exe .
+      - name: Add to the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "v1.0.${{ github.run_number }}" SoloTik-Support-Setup.exe SoloTik-Support-Windows.zip --clobber -R "${{ github.repository }}"
