@@ -87,6 +87,14 @@ jobs:
         shell: bash
         run: |
           grep -E 'error|Error|FAILED' build.txt 2>/dev/null | head -40 | while IFS= read -r l; do echo "::error::${l//%/%25}"; done || true
+      - name: Microsoft runtime files next to the app
+        # Windows PCs without the "Visual C++ Redistributable" show "VCRUNTIME140.dll was not found".
+        # Putting these Microsoft files beside solotik.exe lets the app start on every PC.
+        shell: pwsh
+        run: |
+          $dst = "build\windows\x64\runner\Release"
+          foreach ($f in "vcruntime140.dll","vcruntime140_1.dll","msvcp140.dll") { Copy-Item "$env:WINDIR\System32\$f" $dst -Force }
+          Get-ChildItem $dst -Filter *.dll | Select-Object Name
       - name: Zip
         shell: pwsh
         run: Compress-Archive -Path build\windows\x64\runner\Release\* -DestinationPath Solotik-Windows.zip
@@ -157,6 +165,14 @@ jobs:
         run: |
           set -o pipefail
           flutter build windows --release --dart-define=APP_NAME="SoloTik Support" --dart-define=START_PAGE=/support.html 2>&1 | tee build.txt
+      - name: Microsoft runtime files next to the app
+        # Windows PCs without the "Visual C++ Redistributable" show "VCRUNTIME140.dll was not found".
+        # Putting these Microsoft files beside solotik.exe lets the app start on every PC.
+        shell: pwsh
+        run: |
+          $dst = "build\windows\x64\runner\Release"
+          foreach ($f in "vcruntime140.dll","vcruntime140_1.dll","msvcp140.dll") { Copy-Item "$env:WINDIR\System32\$f" $dst -Force }
+          Get-ChildItem $dst -Filter *.dll | Select-Object Name
       - name: Zip
         shell: pwsh
         run: Compress-Archive -Path build\windows\x64\runner\Release\* -DestinationPath SoloTik-Support-Windows.zip
