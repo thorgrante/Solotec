@@ -45,10 +45,27 @@ setInterval(send,300);addEventListener('scroll',send,{passive:true});send()})();
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // No internet when the app opens: show our own screen at once, never the phone's "Web page not available".
+    _reachable().then((ok) {
+      if (!ok && mounted) _offline();
+    });
+    // A guard: every 2 seconds, if the phone's error page is on screen (some phones do not report the failure), replace it.
+    _guard = Timer.periodic(const Duration(seconds: 2), (_) => _checkErrorPage());
+  }
+
+  Timer? _guard;
+  static const _errJs = "(function(){var t=(document.body&&document.body.innerText)||'';return /net::ERR_|Web page not available|Webpage not available|ERR_INTERNET_DISCONNECTED|ERR_NAME_NOT_RESOLVED/.test(t)})()";
+  Future<void> _checkErrorPage() async {
+    final c = _c;
+    if (c == null || _failed || !mounted) return;
+    try {
+      if (await c.evaluateJavascript(source: _errJs) == true) _offline();
+    } catch (_) {}
   }
 
   @override
   void dispose() {
+    _guard?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -67,6 +84,8 @@ setInterval(send,300);addEventListener('scroll',send,{passive:true});send()})();
         }
         await c.evaluateJavascript(source: "window.dispatchEvent(new Event('online'))");
       } catch (_) {}
+      _checkErrorPage();
+      if (!_failed && !await _reachable() && mounted) _offline();
     }();
   }
 
@@ -123,7 +142,14 @@ setInterval(send,300);addEventListener('scroll',send,{passive:true});send()})();
   }
 
   void _offline() {
-    if (!_failed) setState(() => _failed = true);
+    if (!mounted) return;
+    final first = !_failed;
+    if (first) setState(() => _failed = true);
+    // wipe the phone's error page from the web view, so it can never show through
+    if (first) {
+      _c?.stopLoading().catchError((_) {});
+      _c?.loadData(data: '<!doctype html><html><body style="margin:0;background:#fff"></body></html>').catchError((_) {});
+    }
     // check quietly every few seconds, and carry on by itself when the internet is back
     _auto ??= Timer.periodic(const Duration(seconds: 6), (_) async {
       if (!_failed || _checking) return;
