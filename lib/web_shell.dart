@@ -275,12 +275,21 @@ setInterval(send,300);addEventListener('scroll',send,{passive:true});send()})();
                 if (p >= 100) _shown = true;
               }),
               onReceivedError: (c, req, err) {
-                if (req.isForMainFrame == true) _offline();
+                // some phones do not say whether it was the page itself (isForMainFrame is null): then it counts only when it
+                // is one of our pages (not a picture, font or another site), so a missing font never shows the offline screen
+                final mf = req.isForMainFrame;
+                final p = req.url.path;
+                if (mf == true || (mf == null && _ours(req.url) && !RegExp(r'\.[a-z0-9]{2,5}$', caseSensitive: false).hasMatch(p))) _offline();
               },
               onLoadStop: (c, url) async {
-                // the phone's own error page ("Web page not available") is never left on screen
+                // the phone's own error page ("Web page not available", net::ERR_...) is never left on screen. On Android it
+                // keeps our address, so look at the page itself.
                 final u = url?.toString() ?? '';
-                if (u.startsWith('chrome-error:') || u.startsWith('about:neterror') || (u == 'about:blank' && _failed)) _offline();
+                if (u.startsWith('chrome-error:') || u.startsWith('about:neterror') || (u == 'about:blank' && _failed)) return _offline();
+                try {
+                  final bad = await c.evaluateJavascript(source: "(function(){var t=(document.body&&document.body.innerText)||'';return /net::ERR_|Web page not available|Webpage not available/.test(t)})()");
+                  if (bad == true) _offline();
+                } catch (_) {}
               },
             ),
             // loading: a turning circular arrow. Over a plain screen while the app opens, over the page after that.
