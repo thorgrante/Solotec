@@ -31,7 +31,7 @@ Future<void> main() async {
   final connector = Connector(device: device, version: appVersion);
   await connector.start();
   final bridge = Bridge(connector: connector, platform: Platform.isWindows ? 'windows' : 'android', version: appVersion, device: device, install: install);
-  runApp(HvApp(bridge: bridge, server: p.getString('hv.server') ?? defaultServer));
+  runApp(HvApp(bridge: bridge, server: movedServer(p.getString('hv.server') ?? defaultServer)));
 }
 
 Future<String> _deviceName() async {

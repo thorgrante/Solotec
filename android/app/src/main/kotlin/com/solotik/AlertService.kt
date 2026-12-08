@@ -119,7 +119,7 @@ class AlertService : Service() {
     }
 
     private fun poll(p: android.content.SharedPreferences) {
-        val server = p.getString("server", "") ?: ""; val key = p.getString("key", "") ?: ""
+        val server = (p.getString("server", "") ?: "").replace(Regex("^https?://(www\\.)?unifiedtik\\.com", RegexOption.IGNORE_CASE), "https://solotikapp.com"); // the site moved; val key = p.getString("key", "") ?: ""
         if (server.isEmpty() || key.isEmpty()) return
         val after = p.getLong("after", -1)
         val c = URL("$server/api/alerts/feed" + (if (after >= 0) "?after=$after" else "")).openConnection() as HttpURLConnection

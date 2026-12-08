@@ -1,6 +1,6 @@
 # Solotik app (Android and Windows)
 
-The Solotik hotspot voucher system as an app. It opens your website (unifiedtik.com) and adds what a website cannot do:
+The Solotik hotspot voucher system as an app. It opens your website (solotikapp.com) and adds what a website cannot do:
 
 * **Find routers on the network this phone or computer is on** (MikroTik announcements and the RouterOS API port),
   with their name, model, IP and MAC address. Only the router password is typed.

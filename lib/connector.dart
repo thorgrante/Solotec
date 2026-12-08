@@ -2,6 +2,7 @@
 // through it. The server side is site.js (POST /api/connector/self gives this install its key; the app then polls
 // /api/portal/connector/poll and answers its jobs: scan, stop, probe, open, run, close). The website never needs
 // to see the router from the internet, and nothing is installed on the router.
+import 'config.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -22,7 +23,7 @@ class Link {
     if (j is! Map) return null;
     final s = j['server'], b = j['branch'], i = j['id'], k = j['key'];
     if (s is! String || b is! int || i is! int || k is! String) return null;
-    return Link(server: s, branch: b, id: i, key: k);
+    return Link(server: movedServer(s), branch: b, id: i, key: k);
   }
 }
 
