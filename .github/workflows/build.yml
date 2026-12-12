@@ -188,3 +188,63 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload "v1.0.${{ github.run_number }}" SoloTik-Support-Setup.exe SoloTik-Support-Windows.zip --clobber -R "${{ github.repository }}"
+
+  # Google Play: the same Android app as an .aab signed with the Play upload key (see play/README.md).
+  # Runs after the release and only adds a file to it, so it never holds back the APK or Windows builds.
+  play:
+    needs: [release]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Platform files
+        run: |
+          flutter create --org com --project-name solotik --platforms android .
+          rm -rf test
+      - run: flutter pub get
+      - name: Patch plugins for the current Android build tools
+        run: |
+          for f in $HOME/.pub-cache/hosted/pub.dev/flutter_inappwebview_android-*/android/build.gradle; do
+            sed -i "s/proguard-android.txt/proguard-android-optimize.txt/" "$f"; done
+      - run: dart run flutter_launcher_icons
+      - name: Upload key
+        env:
+          PLAY_KEY: ${{ secrets.PLAY_KEY }}
+        run: |
+          if [ -n "$PLAY_KEY" ]; then
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in play/upload.jks.enc -out "$RUNNER_TEMP/upload.jks" -pass env:PLAY_KEY
+            echo "PUBLISH=yes" >> "$GITHUB_ENV"
+          else
+            echo "::notice::PLAY_KEY secret not set: checking the build with a throw-away key, nothing is published."
+            T=$(openssl rand -hex 16); echo "::add-mask::$T"
+            keytool -genkeypair -storetype PKCS12 -keystore "$RUNNER_TEMP/upload.jks" -alias upload -keyalg RSA -keysize 2048 -validity 30 -storepass "$T" -keypass "$T" -dname "CN=check"
+            echo "PLAY_KEY=$T" >> "$GITHUB_ENV"
+            echo "PUBLISH=no" >> "$GITHUB_ENV"
+          fi
+          python3 play/sign.py
+      - name: Build app bundle
+        env:
+          PLAY_KEY: ${{ secrets.PLAY_KEY || env.PLAY_KEY }}
+        run: |
+          set -o pipefail
+          export PLAY_STORE_FILE="$RUNNER_TEMP/upload.jks"
+          flutter build appbundle --release --build-name=1.0.${{ github.run_number }} --build-number=${{ github.run_number }} 2>&1 | tee build.txt
+          cp build/app/outputs/bundle/release/app-release.aab SoloTik-Play.aab
+          keytool -printcert -jarfile SoloTik-Play.aab | grep -E "Owner|SHA256:" | head -3
+          rm -f "$RUNNER_TEMP/upload.jks"
+      - name: Report build errors
+        if: failure()
+        run: |
+          grep -E 'Error:|error:|What went wrong|FAILURE|Exception' build.txt 2>/dev/null | head -40 | while IFS= read -r l; do echo "::error::${l//%/%25}"; done || true
+      - name: Add to the release
+        if: env.PUBLISH == 'yes'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "v1.0.${{ github.run_number }}" SoloTik-Play.aab --clobber -R "${{ github.repository }}"
