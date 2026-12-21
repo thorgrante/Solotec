@@ -43,9 +43,11 @@ class AlertService : Service() {
         }
 
         // The phone's notification settings for this app (to allow pop-ups or turn their sound on)
-        fun settings(c: Context) {
-            val i = if (Build.VERSION.SDK_INT >= 26) Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, c.packageName)
-                else Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + c.packageName))
+        // battery: the app's own page in the phone settings, where Battery can be set to Unrestricted (the app no longer
+        // asks by itself: the owner chooses it in Settings > Phone alerts if alerts stop while the app is closed)
+        fun settings(c: Context, battery: Boolean = false) {
+            val i = if (battery || Build.VERSION.SDK_INT < 26) Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + c.packageName))
+                else Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, c.packageName)
             c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
 

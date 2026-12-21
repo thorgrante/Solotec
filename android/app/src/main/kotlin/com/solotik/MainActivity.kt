@@ -139,7 +139,7 @@ class MainActivity : FlutterActivity() {
                     }
                 }
                 "alertsStatus" -> { try { result.success(AlertService.status(applicationContext)) } catch (e: Exception) { result.error("alerts", e.message, null) } }
-                "alertsSettings" -> { try { AlertService.settings(this); result.success(true) } catch (e: Exception) { result.error("alerts", e.message, null) } }
+                "alertsSettings" -> { try { AlertService.settings(this, (call.arguments as? Map<*, *>)?.get("battery") == true); result.success(true) } catch (e: Exception) { result.error("alerts", e.message, null) } }
                 // Ticket alerts while the app is closed: {on, server, key}
                 "alerts" -> {
                     val a = call.arguments as? Map<*, *>
@@ -149,7 +149,6 @@ class MainActivity : FlutterActivity() {
                             if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED)
                                 requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 7)
                             AlertService.start(applicationContext, a?.get("server") as? String ?: "", a?.get("key") as? String ?: "")
-                            askBattery()
                         } else AlertService.stop(applicationContext)
                         result.success(true)
                     } catch (e: Exception) { result.error("alerts", e.message ?: e.javaClass.simpleName, null) }
@@ -157,19 +156,6 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
-    }
-
-    // Some phones stop background work to save battery: ask once to let the alert watcher run.
-    private fun askBattery() {
-        if (Build.VERSION.SDK_INT < 23) return
-        val p = getSharedPreferences(AlertService.PREFS, Context.MODE_PRIVATE)
-        if (p.getBoolean("askedBattery", false)) return
-        p.edit().putBoolean("askedBattery", true).apply()
-        try {
-            val pm = getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
-            if (!pm.isIgnoringBatteryOptimizations(packageName))
-                startActivity(android.content.Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, android.net.Uri.parse("package:$packageName")))
-        } catch (_: Exception) {}
     }
 
     override fun onResume() { super.onResume(); AlertService.foreground = true; askNotifications(); AlertService.ensure(applicationContext) }
